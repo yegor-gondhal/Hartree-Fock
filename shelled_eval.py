@@ -8,7 +8,7 @@ import math
 
 xp = cp
 
-data = np.load("eval_checkpoints/cerium_3_fluoride_eval_checkpoint.npz", allow_pickle=True)
+data = np.load("eval_checkpoints/gadolinium_3_fluoride_eval_checkpoint.npz", allow_pickle=True)
 centers = data["centers"]
 N_a = data["N_a"]
 N_b = data["N_b"]
@@ -25,16 +25,25 @@ A = xp.asarray(A)
 
 
 print("Initializing Grid...")
-#x_padding = 0.5
-y_padding = -0.75
-z_padding = 1.0
-grid_spacing = 0.008 #0.05
-minx = float(xp.min(centers[:, 0]))
-maxx = float(xp.max(centers[:, 0]) - 1.0)
+'''
+#x_padding = 0
+y_padding = -2.0
+z_padding = 1.25
+grid_spacing = 0.01
+minx = float(xp.min(centers[:, 0]) + 0.75)
+maxx = float(xp.max(centers[:, 0]) - 3.0)
 miny = float(xp.min(centers[:, 1]) - y_padding)
 maxy = float(xp.max(centers[:, 1]) + y_padding)
 minz = float(xp.min(centers[:, 2]) - z_padding)
 maxz = float(xp.max(centers[:, 2]) + z_padding)
+'''
+minx = -0.75
+maxx = 0.75
+miny = -0.75
+maxy = 0.75
+minz = -1.25
+maxz = 1.25
+grid_spacing = 0.0035
 
 x_space = math.ceil((maxx-minx)/grid_spacing)+1
 y_space = math.ceil((maxy-miny)/grid_spacing)+1
@@ -58,7 +67,7 @@ grid_len = int(grid.shape[0])
 
 
 print("Evaluating Grid...")
-chunk_size = int(1e6)
+chunk_size = int(5e5)
 max_N = int(max(N_a, N_b))
 print("Orbitals: ", max_N)
 C_a = C_a.astype(xp.float32)[:, :max_N].T
