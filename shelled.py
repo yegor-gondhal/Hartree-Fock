@@ -32,7 +32,7 @@ s_orb = xp.array(s_orb)
 p_orb = xp.array(p_orb)
 d_orb = xp.array(d_orb)
 f_orb = xp.array(f_orb)
-
+#
 print("Continue SCF of NaCl Crystal Lattice at Iteration 12...")
 atoms = []
 centers = []
