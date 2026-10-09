@@ -9,7 +9,7 @@ import os
 
 xp = cp
 
-data = json.load(open("cc-pVDZ.json"))
+data = json.load(open("STO-3G.json"))
 
 
 def combinations(added):
@@ -33,12 +33,21 @@ p_orb = xp.array(p_orb)
 d_orb = xp.array(d_orb)
 f_orb = xp.array(f_orb)
 
-print("Running Nitrite...")
-atoms = ["7", "8", "8"]
-centers = [[0.0, 0.0, 0.0], [2.36, 0, 0], [-1.01, 2.13, 0]]
+print("Continue SCF of NaCl Crystal Lattice at Iteration 12...")
+atoms = []
+centers = []
+lattice_size = 3
+for i in range(lattice_size):
+    for j in range(lattice_size):
+        for k in range(lattice_size):
+            centers.append([5.33 * i, 5.33 * j, 5.33 * k])
+            if (i+j+k) % 2 == 0:
+                atoms.append("11")
+            else:
+                atoms.append("17")
 #unpaired_elec = [2, 2]
 #unpaired_elec = xp.asarray(unpaired_elec)
-molecular_charge = -1
+molecular_charge = 0
 exp = []
 coeffs = []
 cen = []
@@ -631,9 +640,11 @@ def calc_eri(pair_list, pair_cache, shells):
     threads = 128
     cur_index = 0
     count = 0
+    len_pairlist = len(pair_list)
     for ab_idx, (a, b) in enumerate(pair_list):
         pair_ab = pair_cache[(a, b)]
-
+        np.savez("calc_eri_current.npz", ab_idx=ab_idx, count=count, cur_index=cur_index)
+        print(ab_idx*100/len_pairlist)
         for cd_idx in range(ab_idx + 1):
             c, d = pair_list[cd_idx]
             pair_cd = pair_cache[(c, d)]
@@ -951,15 +962,21 @@ for shell in shells:
     total_ao = shell["ao_stop"]
     sphere_total_ao = shell["sphere_ao_stop"]
 
+A = independent(shells, sphere_total_ao, xp.eye(total_ao))
+num_shells = len(shells)
+'''
+print("Number of Shells: ", num_shells)
 overlaps = xp.empty((total_ao, total_ao))
 T_matrix = xp.empty((total_ao, total_ao))
 V_matrix = xp.empty((total_ao, total_ao))
-
+'''
+'''
 pair_cache = {}
 pair_list = []
 
 print("Overlaps/T_matrix/V_matrix...")
 for i, shell_a in enumerate(shells):
+    print(100*i/num_shells)
     for j in range(i+1):
         shell_b = shells[j]
         exp_a = xp.tile(shell_a["exponents"], shell_a["n_components"])
@@ -1073,9 +1090,24 @@ overlaps = A @ overlaps @ A.T
 T_matrix = A @ T_matrix @ A.T
 V_matrix = A @ V_matrix @ A.T
 
+np.savez("big_3.npz", overlaps=overlaps, T_matrix=T_matrix, V_matrix=V_matrix)
+np.savez("calc_eri_init.npz", pair_list=pair_list, pair_cache=pair_cache, shells=shells)
+'''
+data = np.load("big_3.npz")
+overlaps = data["overlaps"]
+T_matrix = data["T_matrix"]
+V_matrix = data["V_matrix"]
+
+overlaps = xp.asarray(overlaps)
+T_matrix = xp.asarray(T_matrix)
+V_matrix = xp.asarray(V_matrix)
+'''
+calc_eri_init_data = np.load("calc_eri_init.npz", allow_pickle=True)
+pair_list = calc_eri_init_data["pair_list"]
+pair_cache = calc_eri_init_data["pair_cache"].item()
 calc_eri(pair_list, pair_cache, shells)
 process_eri()
-
+'''
 print("Setting Up SCF...")
 E_NN = nuclear_repulsion(Z, centers)
 elec_count = xp.sum(Z) - molecular_charge
@@ -1095,12 +1127,22 @@ C_a, C_b = C, C
 #total_spin = total_spin(unpaired_elec)
 #mult = 2*total_spin + 1
 #print("mult: ", mult)
-mult = 1
+mult = 2
 N_a = (elec_count + mult - 1)/2
 N_b = (elec_count - mult + 1)/2
 N_e = N_a + N_b
 
+np.savez("scf_initialize.npz",
+         A=A,
+         total_ao=total_ao,
+         shells=shells,
+         X=X,
+         X_t=X_t,
+
+         )
+
 print("SCF...")
+'''
 Fock_a = 0
 Fock_b = 0
 P = 0
@@ -1120,19 +1162,21 @@ prev_delta_P = xp.inf
 count = 0
 delta_E = xp.inf
 delta_P = xp.inf
-rate = 0.8
+rate = 0.5
 strikes = 0
 DIIS_threshold = 1e-3
 switch_to_DIIS = False
-DIIS_history = 5
+DIIS_history = 8
 DIIS_P_a_history = xp.zeros((DIIS_history, P_a.shape[0], P_a.shape[1]))
 DIIS_P_b_history = xp.zeros((DIIS_history, P_b.shape[0], P_b.shape[1]))
 DIIS_Fock_a_history = xp.zeros((DIIS_history, H_matrix.shape[0], H_matrix.shape[1]))
 DIIS_Fock_b_history = xp.zeros((DIIS_history, H_matrix.shape[0], H_matrix.shape[1]))
 DIIS_R_a_history = xp.zeros_like(DIIS_Fock_a_history)
 DIIS_R_b_history = xp.zeros_like(DIIS_R_a_history)
-
 '''
+
+DIIS_threshold = 1e-3
+DIIS_history = 8
 scf_data = np.load("scf_checkpoint.npz", allow_pickle=True)
 count=scf_data["count"]
 switch_to_DIIS=scf_data["switch_to_DIIS"]
@@ -1160,7 +1204,7 @@ DIIS_Fock_b_history = xp.asarray(DIIS_Fock_b_history)
 P_a = xp.asarray(P_a)
 P_b = xp.asarray(P_b)
 rate = xp.asarray(rate)
-'''
+
 while True:
     P = P_a + P_b
     P_a_cart = A.T @ P_a @ A
@@ -1216,7 +1260,7 @@ while True:
     P_a_new, P_b_new = UHF_density(C_a_new, C_b_new, N_a, N_b, P_a, P_b, rate)
     delta_P = xp.max(xp.maximum(xp.abs(P_a_new - P_a), xp.abs(P_b_new - P_b)))
 
-    if count != 0 and count % 10 == 0:
+    if count != 0 and count % 1 == 0:
         xp.savez("scf_checkpoint.npz",
                  count=count,
                  switch_to_DIIS=switch_to_DIIS,
@@ -1293,7 +1337,7 @@ while True:
 
 
 print("Saving...")
-xp.savez("eval_checkpoints/nitrite_eval_checkpoint.npz", centers=centers, N_a=N_a, N_b=N_b, C_a=C_a, C_b=C_b, total_ao=total_ao, shells=shells, A=A)
+xp.savez("eval_checkpoints/Sodium_Chloride_Lattice_eval_checkpoint.npz", centers=centers, N_a=N_a, N_b=N_b, C_a=C_a, C_b=C_b, total_ao=total_ao, shells=shells, A=A)
 
 '''
 print("Initializing Grid...")
